@@ -2,12 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { onControl } from '../src/client/links.js'
 
-// A stand-in for an element: `closest` finds itself or the nearest ancestor that matches.
 const element = (name, parent = null, control = false) => ({ name, parent, closest(selector) { for (let at = this; at; at = at.parent) if (at.control) return at; return null }, control })
 
 describe('onControl', () => {
   it('lets a row that opens take a click on itself or its text, but not on a button inside it', () => {
-    const row = element('row', null, true)              // li role=button, the listener
+    const row = element('row', null, true)
     const text = element('text', row)
     const button = element('snooze', row, true)
     assert.equal(onControl({ target: row, currentTarget: row }), false)

@@ -34,12 +34,10 @@ after(async () => {
   await rm(outside, { recursive: true, force: true })
 })
 
-/** The example board names itself in two languages. */
 const HOME_TITLE = { en: 'Home', zh: '家' }
 const PEOPLE = { 'sub-alex': 'Alex', 'sub-robin': 'robin' }
 const LOCALE = new URL('../locale', import.meta.url).pathname
 const words = async tag => tableFor(await readLocales(LOCALE), tag)
-/** A stand-in identity provider whose current caller the test sets. */
 function identityFor(state) {
   return { current: () => (state.id ? { provider: 'test', issuer: 'https://id.example', id: state.id } : null) }
 }
@@ -188,7 +186,7 @@ describe('routes', () => {
     const { body } = await call('/api/card-board/board?id=home')
     assert.deepEqual(body.cards.map(c => c.id), ['summary', 'countdown', 'weather', 'savings', 'energy', 'next-weeks', 'spending', 'chores', 'house'])
     assert.equal(body.cards.find(c => c.id === 'weather').size, 'small')
-    assert.equal(body.cards.find(c => c.id === 'next-weeks').size, undefined) // the page picks by type
+    assert.equal(body.cards.find(c => c.id === 'next-weeks').size, undefined)
     state.id = 'sub-robin'
     const garden = (await call('/api/card-board/board?id=garden')).body
     const byId = Object.fromEntries(garden.cards.map(c => [c.id, c]))
@@ -213,7 +211,6 @@ describe('routes', () => {
   })
 })
 
-/** Read SSE `data` messages from a Response body until `until` returns true for one (or the time runs out). */
 async function readEvents(response, until, timeoutMs = 3000) {
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   const seen = []
@@ -380,7 +377,6 @@ describe('actions', () => {
     assert.equal(published[0].channel, 'ui.action.step')
     assert.equal(published[0].data.person, 'alex')
     assert.equal(published[0].data.id, 'library-books:renew')
-    // a step is carried out by sending it, so it is done at once, not pending until the card is written
     const chores = (await call('/api/card-board/board?id=home')).body.cards.find(c => c.id === 'chores')
     assert.equal(chores.presses.find(p => p.id === 'library-books:renew').state, 'done')
   })
@@ -393,7 +389,6 @@ describe('actions', () => {
     await mkdir(join(dir, 'asks', 'cards'), { recursive: true })
     await writeFile(join(dir, 'asks', 'board.json'), JSON.stringify({ title: 'Asks', viewers: ['alex'] }))
     await writeFile(join(dir, 'asks', 'cards', 'open.json'), card([ask('a'), ask('b'), ask('c')]))
-    // The page saw b second; meanwhile a was handled and dropped, so c now stands where b was.
     await writeFile(join(dir, 'asks', 'cards', 'open.json'), card([ask('b'), ask('c')]))
     assert.equal((await call(...press({ board: 'asks', card: 'open', row: 'b', id: 'done' }))).status, 200)
     assert.equal(published[0].data.source.row, 'b')
@@ -540,7 +535,6 @@ describe('as a DSH plugin, behind the real Connection', () => {
       })
       await root.plugin(WebServer, { host: '127.0.0.1', port: 0 })
       await root.plugin(connectionPlugin, {})
-      // A stand-in sign-in plugin: the caller is whoever the x-test-user header names.
       const scope = { id: undefined }
       root.on('connection/request', async (req, _res, next) => {
         scope.id = req.headers['x-test-user']
@@ -572,7 +566,6 @@ describe('as a DSH plugin, behind the real Connection', () => {
       assert.equal(pressed.status, 200)
       assert.equal((await pressed.json()).state, 'pending')
 
-      // The events route streams through DSH's web server: headers at once, then each change as it happens.
       const stream = await fetch(`${origin}/api/card-board/events?board=home`, { headers: { cookie, 'x-test-user': 'sub-alex', accept: 'text/event-stream' } })
       assert.equal(stream.status, 200)
       const reading = readEvents(stream, message => message.type === 'card')

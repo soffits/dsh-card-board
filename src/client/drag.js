@@ -1,25 +1,11 @@
-/**
- * Dragging a card to a new place. A mouse pulls a card by its grip; a finger or pen presses and holds on the card's
- * head (the press shows itself with a short buzz where the device has one) and then drags, so scrolling still works.
- * While dragging, the card follows the pointer and a bar marks where it would land; letting go drops it there, and
- * Escape puts it back. The page decides what a drop means (`onDrop(id, target, after)`).
- */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dropAfter } from './layout.js'
 
-/** How long a finger holds before the card lifts. */
 export const HOLD_MS = 380
-/** Finger travel before the hold that means "scrolling", not "dragging". */
 const SLOP = 8
-/** Mouse travel from the grip that starts a drag. */
 const PULL = 4
-/** How near the edge of the page the pointer scrolls it. */
 const EDGE = 72
 
-/**
- * @param {(id: string, target: string, after: boolean) => void} onDrop
- * @returns {{ drag: null | { id: string, dx: number, dy: number, hint: null | { target: string, after: boolean } }, begin: (event: PointerEvent, id: string, hold: boolean) => void }}
- */
 export function useCardDrag(onDrop) {
   const [drag, setDrag] = useState(null)
   const dropRef = useRef(onDrop)
@@ -47,7 +33,6 @@ export function useCardDrag(onDrop) {
       if (under) hint = { target: under.dataset.card, after: dropAfter(under.getBoundingClientRect(), point.x, point.y, single()) }
       setDrag({ id, dx: point.x - origin.x, dy: point.y - origin.y + (scroller.scrollTop - origin.scroll), hint })
     }
-    // Near the top or bottom of the page the page scrolls, faster the nearer the edge.
     const scroll = () => {
       if (!active) return
       const box = scroller.getBoundingClientRect()
@@ -75,7 +60,6 @@ export function useCardDrag(onDrop) {
       if (hold && travel > SLOP) finish(false)
       else if (!hold && travel > PULL) lift()
     }
-    // A finger that has lifted the card must not also scroll the page.
     const onTouchMove = move => { if (active && move.cancelable) move.preventDefault() }
     const onKey = key => { if (key.key === 'Escape') finish(false) }
     const onMenu = menu => { if (hold) menu.preventDefault() }
@@ -91,7 +75,6 @@ export function useCardDrag(onDrop) {
       document.body.style.cursor = ''
       stop.current = () => {}
       if (active) {
-        // The release that ends a drag is not a tap on whatever is under it.
         const swallow = click => { click.stopPropagation(); click.preventDefault() }
         window.addEventListener('click', swallow, { capture: true, once: true })
         setTimeout(() => window.removeEventListener('click', swallow, true), 60)

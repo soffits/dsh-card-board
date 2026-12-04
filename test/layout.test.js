@@ -9,11 +9,11 @@ describe('layout', () => {
     assert.equal(spanOf('countdown', undefined, 6), 4)
     assert.equal(spanOf('timeline', undefined, 6), 6)
     assert.equal(spanOf('line', 'wide', 6), 6)
-    assert.equal(spanOf('summary', 'small', 6), 6) // a summary is always the whole width
+    assert.equal(spanOf('summary', 'small', 6), 6)
     assert.equal(spanOf('stat', 'small', 2), 1)
     assert.equal(spanOf('line', 'large', 2), 2)
     assert.equal(spanOf('line', 'large', 1), 1)
-    assert.equal(spanOf(undefined, undefined, 6), 3) // a card with problems
+    assert.equal(spanOf(undefined, undefined, 6), 3)
     assert.equal(DEFAULT_SIZE.summary, 'wide')
   })
 
@@ -21,7 +21,7 @@ describe('layout', () => {
     const rows = Array.from({ length: 12 }, (_, i) => ({ key: `r${i}`, title: String(i) }))
     assert.equal(shownRows(rows, false, LIST_ROWS, undefined).length, LIST_ROWS)
     assert.equal(shownRows(rows, true, LIST_ROWS, undefined).length, 12)
-    assert.equal(shownRows(rows.slice(0, LIST_ROWS + 1), false, LIST_ROWS, undefined).length, LIST_ROWS + 1) // "1 more" would save nothing
+    assert.equal(shownRows(rows.slice(0, LIST_ROWS + 1), false, LIST_ROWS, undefined).length, LIST_ROWS + 1)
     const live = { freshRows: new Set(['r9']), rows: { r11: 1 } }
     assert.deepEqual(shownRows(rows, false, LIST_ROWS, live).map(r => r.key), ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r9', 'r11'])
   })

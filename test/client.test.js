@@ -8,14 +8,11 @@ import { readLocales } from '@soffits/dsh-plugin-sdk/host'
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
 const pkg = JSON.parse(read('package.json'))
 const HAS_LETTER = /\p{L}/u
-/** Props that carry words a person reads. */
 const TEXT_PROPS = new Set(['title', 'aria-label', 'placeholder', 'alt', 'label'])
 
 const registrations = []
-/** A page's global scope: DSH runs every client script as a classic script in one of these. */
 const newContext = () => vm.createContext({ window: { __ModuleLoader__: { load: registration => registrations.push(registration) } }, document: undefined })
 const LOCALE = new URL('../locale/', import.meta.url).pathname
-/** The page's sources, each with its name: the words rule is checked where the code is written. */
 const SOURCES = readdirSync(new URL('../src/client/', import.meta.url)).map(name => ({ name, code: read(`src/client/${name}`) }))
 const ALL_SOURCE = SOURCES.map(source => source.code).join('\n')
 
@@ -29,7 +26,6 @@ function nodes(root, visit) {
   walk(root)
 }
 
-/** The words a rendered child could be made of: string literals and the text parts of templates, through && || ?? and ?:. */
 function* wordsIn(node) {
   switch (node?.type) {
     case 'Literal': if (typeof node.value === 'string') yield node.value; break
@@ -41,7 +37,6 @@ function* wordsIn(node) {
   }
 }
 
-/** Every literal a component hands to React as visible text, with its line. */
 function renderedLiterals(source) {
   const found = []
   nodes(parse(source, { ecmaVersion: 'latest', sourceType: 'module', locations: true }), node => {
@@ -61,7 +56,6 @@ function renderedLiterals(source) {
   return found.filter(item => HAS_LETTER.test(item.text))
 }
 
-/** Keys passed to the translate function as literals (through a ?: too). */
 function translatedKeys(source) {
   const keys = new Set()
   nodes(parse(source, { ecmaVersion: 'latest', sourceType: 'module' }), node => {

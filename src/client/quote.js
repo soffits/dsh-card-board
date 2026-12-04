@@ -1,6 +1,3 @@
-/**
- * What a chat about a card quotes: a few plain lines saying what the card shows, in the person's language.
- */
 import { formatNumber } from './format.js'
 
 function withUnit(value, unit, locale) {
@@ -20,7 +17,6 @@ export function statusRowLine(row, locale) {
   return `${row.label}: ${formatNumber(row.value, locale)}${row.sub ? ` · ${row.sub}` : ''}`
 }
 
-/** A few plain lines saying what a card shows, for the agent. */
 export function summaryLines(card, locale, t) {
   const data = card.data
   const lines = card.stat ? statLines(card.stat, locale) : []

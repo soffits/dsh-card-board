@@ -1,17 +1,11 @@
-/**
- * Charts sized to their card: line, bar, donut and timeline, as small SVGs coloured through the data tones (theme
- * tokens), so light and dark follow the app.
- */
 import { createElement as h, useMemo, useState } from 'react'
 import { Trunc } from './pieces.js'
 import { fit, formatAxis, formatDay, formatNumber, niceTicks, spread, textWidth, toTime, useWidth } from './format.js'
 import { kitStore, useKit } from './services.js'
 
-/** Series without a tone take these in turn. */
 const PALETTE = ['accent', 'ok', 'warn', 'violet', 'bad', 'muted']
 const toneColor = (tone, index = 0) => kitStore.get().toneColor(tone ?? PALETTE[index % PALETTE.length])
 
-/** The point under the pointer (a mouse hovering, or a finger tapping): its value and date in a small bubble. */
 function usePointer(pick) {
   const [at, setAt] = useState(null)
   const fromEvent = event => {
@@ -42,7 +36,6 @@ function Legend({ items, locale }) {
 export function LineChart({ data, locale, height }) {
   const [ref, width] = useWidth()
   const model = useMemo(() => {
-    // The x range covers the series, a goal drawn as points and the markers, so none of them runs off the plot.
     const allX = [...data.series.flatMap(s => s.points.map(p => p.x)), ...(data.goal?.points ?? []).map(p => p.x), ...(data.markers ?? []).map(m => m.x)]
     const times = allX.map(toTime)
     const timeAxis = times.every(Number.isFinite)
@@ -76,7 +69,6 @@ export function LineChart({ data, locale, height }) {
   const longest = data.series.reduce((best, s) => (s.points.length > best.points.length ? s : best), data.series[0])
   const labelWidth = Math.max(36, ...longest.points.slice(0, 40).map(p => textWidth(xLabel(p.x)) + 12))
   const labelCount = Math.max(2, Math.floor(plotW / labelWidth))
-  // Evenly spaced labels, minus any that would print the same text or sit on top of the one before.
   const xTicks = []
   for (const x of spread(longest.points.length, labelCount).map(i => longest.points[i].x)) {
     const last = xTicks[xTicks.length - 1]
@@ -84,8 +76,6 @@ export function LineChart({ data, locale, height }) {
     xTicks.push(x)
   }
 
-  // Marker labels sit just above the x axis, right of their line (left of it near the right edge), in up to two rows;
-  // one that finds no free spot shows only its line, and its text on hover.
   const labelRows = [[], []]
   const markerLabels = [...(data.markers ?? [])].sort((a, b) => model.xValue(a.x) - model.xValue(b.x)).map(marker => {
     const x = sx(marker.x)
@@ -287,7 +277,6 @@ export function Timeline({ data, locale }) {
   const ticks = []
   for (let i = 0; i <= days; i += dayEvery) ticks.push(from + i * 86400000)
 
-  // Points get label rows so neighbours don't overlap.
   const points = (data.points ?? []).map(p => ({ ...p, time: toTime(p.date) })).filter(p => p.time >= from && p.time <= to).sort((a, b) => a.time - b.time)
   const rowEnds = []
   const placed = points.map(p => {

@@ -1,9 +1,7 @@
-/** Small motion: a number eases to its new value. Nothing moves with reduced motion. */
 import { useEffect, useRef, useState } from 'react'
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** The value to draw for `value`: when it changes, it eases there over `ms` (only numbers; anything else jumps). */
 export function useEased(value, ms = 500) {
   const [shown, setShown] = useState(value)
   const from = useRef(value)

@@ -1,16 +1,6 @@
-/**
- * Where boards come from. The page and the routes ask one object; it answers from the data folder (boards that
- * scripts write as files), from a board command (boards read on demand from the program that owns the data), or
- * both. A board id offered by the command wins over a folder of the same name.
- *
- * Every source answers the same way: `list()`, `board(id)`, `cards(id, board, only)`, `card(id, card)`,
- * `boardTag(id, salt)`, `cardTag(id, card, salt)`,
- * `watch(id, listener)`, `status()` (the board command and why it failed, if it did) and, for a command, `press(id, event)`.
- */
 import { join } from 'node:path'
 import { boardTag, cardTag, listBoards, readBoard, readCard, readCards, resolveDataDir } from './store.js'
 
-/** The boards of a data folder. */
 export function createFolderSource({ dataDir, watches }) {
   const root = () => resolveDataDir(dataDir)
   return {
@@ -52,7 +42,6 @@ export function createFolderSource({ dataDir, watches }) {
   }
 }
 
-/** Command boards first, then folder boards. */
 export function createSources({ folder, command }) {
   if (command === undefined) return folder
   const pick = async id => ((await command.knows(id)) ? command : folder)
@@ -68,10 +57,8 @@ export function createSources({ folder, command }) {
     boardTag: async (id, salt) => (await pick(id)).boardTag(id, salt),
     cardTag: async (id, card, salt) => (await pick(id)).cardTag(id, card, salt),
     problems: async id => (await pick(id)).problems(id),
-    /** `{ command, error? }` of the board command, if one is configured. */
     status: () => command.status(),
     watch: async (id, listener) => (await pick(id)).watch(id, listener),
-    /** Whether presses on this board go to a command (otherwise they are only published). */
     async handles(id) {
       return (await pick(id)) === command
     },

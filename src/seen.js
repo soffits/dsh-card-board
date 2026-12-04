@@ -1,23 +1,9 @@
-/**
- * "New since you last looked", kept per person on the server so it holds
- * across devices.
- *
- * Each card has a content version (a hash of the card without `updatedAt`, so
- * a producer rewriting the same data changes nothing), and each list or status
- * row with a `key` has its own. The page tells the server which versions the
- * person has seen; a later version is new for them. A person who never looked
- * at a board sees nothing marked new there.
- *
- *   <dataDir>/.seen/<hash of the person>.json
- *     { "boards": { "<board>": { "<card>": { "v": "…", "rows": { "<key>": "…" } } } } }
- */
 import { createPersonStore, hash } from './person-store.js'
 import { ID_PATTERN, KEY_PATTERN } from './schema.js'
 
 const VERSION = /^[A-Za-z0-9_-]{1,32}$/
 const MAX_ROWS = 100
 
-/** The content version of a card, and of each of its keyed rows. */
 export function cardVersions(card) {
   const { updatedAt, handled, ...content } = card
   const rows = {}
@@ -25,11 +11,6 @@ export function cardVersions(card) {
   return Object.keys(rows).length > 0 ? { version: hash(content), rows } : { version: hash(content) }
 }
 
-/**
- * What is new for a person in one card: `{ card: true }` when its version differs from the one they saw (or they
- * never saw the card), with `rows` listing keyed rows that are new or changed. Undefined when nothing is new, or
- * when they have never looked at the board at all.
- */
 export function freshness(seenBoard, versions) {
   if (seenBoard === undefined) return undefined
   const seen = seenBoard[versions.id]
@@ -39,7 +20,6 @@ export function freshness(seenBoard, versions) {
   return { card: true, rows }
 }
 
-/** The body of a "seen" report from the page, checked: `{ board, cards: { <id>: { v, rows? } } }`; undefined when malformed. */
 export function parseSeen(body) {
   if (typeof body !== 'object' || body === null || typeof body.board !== 'string' || !ID_PATTERN.test(body.board)) return undefined
   const cards = body.cards
@@ -59,18 +39,15 @@ export function parseSeen(body) {
   return { board: body.board, cards: clean }
 }
 
-/** The seen marks of every person, one small file each. */
 export function createSeenStore(dir) {
   const store = createPersonStore(dir, () => ({ boards: {} }), value => (typeof value?.boards === 'object' && value.boards !== null ? value : undefined))
   return {
-    /** What a person has seen on a board, by card id; undefined when they never looked at it. */
     async board(person, board) {
       return (await store.read(person)).boards[board]
     },
 
     tag: store.tag,
 
-    /** Record cards a person has seen on a board, keeping only cards that still exist (`present`). */
     record(person, board, cards, present) {
       return store.update(person, value => {
         const kept = Object.fromEntries(Object.entries({ ...value.boards[board], ...cards }).filter(([id]) => present.has(id)))

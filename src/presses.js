@@ -1,22 +1,3 @@
-/**
- * Presses: what happens when someone taps a done, snooze or event action.
- *
- * The plugin changes no data and runs nothing. A press becomes an event that
- * is appended to an action log (JSON lines) and handed to whoever publishes
- * events (dsh-cron-jobs' `cronJobs` service when it runs, as channel
- * `ui.action.<kind>`), so the owner of the item reacts and rewrites the card.
- *
- * A press is pending until whoever handles it says so: on a board read from a command, the command's answer to it
- * (exit 0 handled, anything else not); on a board of files, the card listing the press in its `handled`. That answer
- * is appended to the same log as an acknowledgement (`{ ack: <press>, state, reason? }`), so it survives a restart.
- * A press nobody answers within the timeout is unhandled. Recent presses and acknowledgements are kept in memory and
- * reloaded from the log's tail after a restart.
- *
- * An action that declares an `inverse` can be taken back: the press keeps the
- * inverse as the card offered it, and an undo press (`action: 'undo'`, naming
- * the press it takes back in `undoes`) becomes the event of the way back. The
- * log is append-only, so "undone" is the later record that points at the press.
- */
 import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, open } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -26,7 +7,6 @@ const KEEP_MS = 24 * 3600 * 1000
 const TAIL_BYTES = 1024 * 1024
 const DOUBLE_TAP_MS = 3000
 
-/** Read the records (presses and acknowledgements) of the last day from the end of the log. */
 async function readTail(path) {
   let handle
   try {
@@ -55,19 +35,10 @@ async function readTail(path) {
   }
 }
 
-/**
- * @param {object} options
- * @param {string} options.logPath - the action log (JSON lines)
- * @param {() => object | undefined} options.publisher - `{ emit(event) }` right now, if any
- * @param {(event: object) => void} [options.notify] - in-process listeners (a Cordis event)
- * @param {number} options.timeoutSeconds
- * @param {(message: string) => void} [options.warn]
- * @param {() => number} [options.now]
- */
 export function createPresses({ logPath, publisher, notify = () => {}, timeoutSeconds, warn = () => {}, now = Date.now }) {
   let recent
-  const acks = new Map() // press id -> its acknowledgement
-  const running = new Set() // presses a command has now
+  const acks = new Map()
+  const running = new Set()
   const loaded = readTail(logPath).then(records => {
     recent = records.filter(record => record.ack === undefined)
     for (const record of records) if (record.ack !== undefined) acks.set(record.ack, record)
@@ -89,7 +60,6 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     await appendFile(logPath, `${JSON.stringify(record)}\n`, { mode: 0o600 })
   }
 
-  /** Record one press; a second identical tap within a few seconds returns the first. */
   async function press({ action, person, user, board, card, row, payload }) {
     const events = await list()
     const at = now()
@@ -110,7 +80,6 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     return record(event)
   }
 
-  /** Append one event to the log and the recent list, tell in-process listeners and publish it. */
   async function record(event) {
     await append(event)
     recent.push(event)
@@ -124,11 +93,6 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     return event
   }
 
-  /**
-   * Take one press back. Whoever pressed may; the way back is the inverse the card offered when it was pressed, so
-   * nothing the browser says decides what happens. Undoing twice returns the first undo.
-   * @returns {Promise<{ event: object } | { problem: 'unknown' | 'forbidden' | 'no-inverse' }>}
-   */
   async function undo({ press: id, person, user, board, card }) {
     const events = await list()
     const original = events.find(event => event.press === id && event.action !== UNDO_KIND)
@@ -137,7 +101,6 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     if (!original.inverse) return { problem: 'no-inverse' }
     const earlier = events.find(event => event.action === UNDO_KIND && event.undoes === id)
     if (earlier) return { event: earlier }
-    // The press's own additions (a snooze time the person picked) don't belong to the way back.
     const { until: _picked, ...own } = original.payload ?? {}
     const event = {
       press: randomUUID(),
@@ -155,22 +118,16 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     return { event: await record(event) }
   }
 
-  /** Start handing a press to a command: false when it already was (a double tap returns the first press). */
   function begin(event) {
     if (running.has(event.press) || acks.has(event.press)) return false
     running.add(event.press)
     return true
   }
 
-  /** The board has no command: the press is only published, and its card will say when it was handled. */
   function skip(event) {
     running.delete(event.press)
   }
 
-  /**
-   * Whoever handles the press answered it: handled, or not with `failure` saying why. The first answer stands and is
-   * logged.
-   */
   async function acknowledge(event, failure) {
     running.delete(event.press)
     if (acks.has(event.press)) return acks.get(event.press)
@@ -180,11 +137,6 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     return ack
   }
 
-  /**
-   * The presses on one card with their state: done once its handler acknowledged it, unhandled when the handler
-   * refused it or nobody answered within the timeout, else pending. `handled` is the card's own list of the presses it
-   * took in (a board of files); a press found there is acknowledged now.
-   */
   async function statesFor(board, card, handled = []) {
     const events = (await list()).filter(event => event.source.board === board && event.source.card === card)
     if (events.length === 0) return []
@@ -193,8 +145,6 @@ export function createPresses({ logPath, publisher, notify = () => {}, timeoutSe
     for (const event of events) if (taken.has(event.press) && !acks.has(event.press)) await acknowledge(event)
     const at = now()
     return events.filter(event => event.action !== UNDO_KIND).map(event => {
-      // A step is carried out by sending it to the assistant (dsh-ui-actions does that right after the press), so it
-      // is done once recorded.
       const answered = acks.get(event.press)?.state
       const state = undone.has(event.press) ? 'undone'
         : event.action === 'step' ? 'done'

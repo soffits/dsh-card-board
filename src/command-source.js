@@ -1,19 +1,3 @@
-/**
- * Boards read from a command instead of a folder: the plugin keeps no copy of the data, it asks the command that
- * owns it (for example `kith cards`, or anything that answers the same JSON).
- *
- *   <command> boards        { "boards": { "<id>": <board.json fields> }, "watch": [path] }
- *   <command> board <id>    { "cards": { "<id>": <card> | { "error": text } }, "watch": [path], "refreshAt": time }
- *   <command> press <id>    a press event (JSON) on stdin; exit 0 means handled
- *
- * An answer is reused until a path in its `watch` changes (a stat of the files, no timer), until its `refreshAt`
- * passes (the moment the answer changes by itself, like midnight), or, when it names no paths, for a few seconds.
- * While a page has a board open, the same paths are watched so a change reaches it at once. A card's `updatedAt` may
- * be left out: it is stamped with the time of the run that made the card's current content, and again once a card
- * with `staleAfter` is half that old, so a card that is still right never shows as stale.
- *
- * Commands run with execFile and an argument list, never a shell.
- */
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { isAbsolute, resolve } from 'node:path'
@@ -24,7 +8,6 @@ const TTL_MS = 5000
 const MAX_OUTPUT = 8 * 1024 * 1024
 const MAX_CARDS = 100
 
-/** Run a command with `input` on stdin; resolves with stdout, rejects with an error whose message is stderr's last line. */
 export function runCommand(argv, { cwd, env, input, timeoutMs = 60_000 } = {}) {
   return new Promise((resolveRun, reject) => {
     const child = execFile(argv[0], argv.slice(1), { cwd: cwd || undefined, env, timeout: timeoutMs, maxBuffer: MAX_OUTPUT, encoding: 'utf8' }, (error, stdout, stderr) => {
@@ -45,7 +28,6 @@ export function runCommand(argv, { cwd, env, input, timeoutMs = 60_000 } = {}) {
 const tag = text => `W/"${createHash('sha256').update(text).digest('base64url').slice(0, 27)}"`
 const iso = ms => new Date(Math.floor(ms / 1000) * 1000).toISOString()
 
-/** `watch` of an answer: a list of strings, made absolute against `cwd`. */
 function pathsOf(value, cwd) {
   if (!Array.isArray(value)) return []
   return value.filter(path => typeof path === 'string' && path !== '').map(path => (isAbsolute(path) ? path : resolve(cwd || '.', path))).slice(0, 200)
@@ -58,29 +40,15 @@ function parseAnswer(text, what) {
   return parsed.value
 }
 
-/**
- * @param {object} options
- * @param {string[]} options.command - the argument list the subcommands are appended to
- * @param {string} [options.cwd]
- * @param {Record<string, string>} [options.env]
- * @param {number} [options.timeoutMs]
- * @param {typeof runCommand} [options.run]
- * @param {() => number} [options.now]
- * @param {(message: string) => void} [options.warn]
- * @param {number} [options.pollMs] - the stat poll behind a page's live watch
- */
 export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000, run = runCommand, now = Date.now, warn = () => {}, pollMs = 10_000 }) {
   const call = (args, input) => run([...command, ...args], { cwd, env, input, timeoutMs })
 
-  /** @type {{ boards: Map<string, { board?: object, problems: string[] }>, watch: string[], sig: string, validUntil: number, text: string } | null} */
   let specs = null
   let specsRun = null
   let specVersion = 0
-  /** @type {Map<string, any>} */
   const boards = new Map()
-  /** @type {Map<string, Set<(change: object) => void>>} */
   const listeners = new Map()
-  const armed = new Map() // board id -> stop
+  const armed = new Map()
   let specsStop = null
   let closed = false
 
@@ -88,11 +56,8 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
     for (const listener of listeners.get(id) ?? []) Promise.resolve().then(() => listener(change)).catch(error => warn(`a change listener failed: ${error.message}`))
   }
 
-  // --- the boards' own fields -----------------------------------------------------------------
-
   async function specsFresh() {
     if (specs === null || closed) return false
-    // A failed answer is asked for again soon, whatever its paths say: they belong to the last good one.
     if (specs.error !== undefined || specs.watch.length === 0) return now() < specs.validUntil
     return (await signature(specs.watch)) === specs.sig
   }
@@ -107,7 +72,6 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
         if (answer.boards === null || typeof answer.boards !== 'object' || Array.isArray(answer.boards)) throw new Error('boards: no "boards" object')
       } catch (error) {
         warn(`board command: ${error.message}`)
-        // Keep what was known and look again soon, so a command that is down isn't asked on every request.
         specs = { boards: specs?.boards ?? new Map(), watch: specs?.watch ?? [], sig: before ?? '', validUntil: now() + TTL_MS, text: specs?.text ?? '', error: error.message }
         return specs
       }
@@ -133,8 +97,6 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
   async function currentSpecs() {
     return (await specsFresh()) ? specs : readSpecs()
   }
-
-  // --- one board's cards ----------------------------------------------------------------------
 
   function fresh(entry) {
     if (closed) return false
@@ -206,7 +168,6 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
 
   const sameSet = (a, b) => b !== undefined && a.length === b.length && a.every((path, i) => path === b[i])
 
-  /** One run at a time per board; a trigger during a run asks for one more after it. */
   function rerun(id) {
     let entry = boards.get(id)
     if (entry === undefined) {
@@ -235,8 +196,6 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
     return (await fresh(entry)) ? entry : rerun(id)
   }
 
-  // --- live watching while pages are open -----------------------------------------------------
-
   function rearm(id, entry) {
     if (!(listeners.get(id)?.size > 0) || closed) return
     armed.get(id)?.()
@@ -255,26 +214,21 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
     specsStop = watchPaths(specs.watch, () => { readSpecs().catch(() => {}) }, { pollMs })
   }
 
-  // --- the source's interface -----------------------------------------------------------------
-
   const knows = async id => (await currentSpecs()).boards.has(id)
 
   return {
     knows,
 
-    /** Every board the command offers, valid or not, sorted by id. */
     async list() {
       const all = await currentSpecs()
       return [...all.boards].map(([id, entry]) => ({ id, board: entry.board, problems: entry.problems })).sort((a, b) => a.id.localeCompare(b.id))
     },
 
-    /** The board's own fields, or undefined when the command doesn't offer it. */
     async board(id) {
       const found = (await currentSpecs()).boards.get(id)
       return found === undefined ? undefined : { id, board: found.board, problems: found.problems }
     },
 
-    /** Every card of a board in order, each with its size and either the card or its problems; `only` picks one. */
     async cards(id, board, only) {
       const entry = await current(id)
       const present = [...entry.cards.keys()]
@@ -293,7 +247,6 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
       return (await current(id)).cards.get(card)?.card
     },
 
-    /** A version tag for a board's answer, mixed with `salt` (who is asking, what they have seen). */
     async boardTag(id, salt) {
       const entry = await current(id)
       return tag(`${salt}\0${id}\0${entry.version}\0${specVersion}\0${entry.error ?? ''}`)
@@ -304,32 +257,26 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
       return tag(`${salt}\0${id}\0${card}\0${entry.cards.get(card)?.json ?? '-'}\0${specVersion}`)
     },
 
-    /** The command as it is run and, when asking it for the boards failed, why; the page names both. */
     async status() {
       await currentSpecs()
       return { command: command.join(' '), ...(specs?.error === undefined ? {} : { error: specs.error }) }
     },
 
-    /** The problems of the last run, if it failed. */
     async problems(id) {
       const specError = specs?.error
       const run = boards.get(id)?.error
       return [specError, run].filter(Boolean)
     },
 
-    /** Hand a press to the command: it resolves once the command handled it (exit 0) and a fresh answer was asked for. */
     async press(id, event) {
       await call(['press', id], JSON.stringify(event))
       await rerun(id).catch(() => {})
     },
 
-    /** Ask for a fresh answer now, and tell open pages what changed. */
     refresh: id => rerun(id),
 
-    /** Tell the open pages of a board that a card needs another look (a press that failed). */
     touch: (id, card) => emit(id, { type: 'card', id: card }),
 
-    /** Call `listener` with each change to the board until the returned function is called. */
     async watch(id, listener) {
       const set = listeners.get(id) ?? new Set()
       listeners.set(id, set)
@@ -357,7 +304,6 @@ export function createCommandSource({ command, cwd = '', env, timeoutMs = 60_000
       }
     },
 
-    /** Stop watching (the plugin is unloading). */
     close() {
       closed = true
       for (const stop of armed.values()) stop()

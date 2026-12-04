@@ -1,8 +1,3 @@
-// The times on a countdown's track. A step's own offset ("…T14:20:00-07:00") is the authority for its wall-clock
-// time: whoever writes the card knows the local time on the ticket, and a browser's zone data can be older than a
-// zone's current rules. `zone` names the place; its short name is shown only when the browser agrees with the
-// offset, otherwise the offset itself ("GMT−7").
-
 export function ownOffset(at) {
   const m = /(?:([+-])(\d{2}):?(\d{2})|Z)$/.exec(String(at))
   if (!m) return null
@@ -30,7 +25,6 @@ export function stepTimes(steps, locale, here = Intl.DateTimeFormat().resolvedOp
     const time = new Date(step.at)
     const away = Boolean(step.zone) && step.zone !== here
     const offset = away ? ownOffset(step.at) : null
-    // in another zone with an explicit offset: shift by that offset and format the result as UTC
     const shown = offset === null ? time : new Date(time.getTime() + offset * 60000)
     const zone = offset === null ? (away ? step.zone : here) : 'UTC'
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(shown)

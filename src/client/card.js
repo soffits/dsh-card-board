@@ -1,7 +1,3 @@
-/**
- * One card on the grid: its head (tile, title, what is new or just changed, stale mark, link, chat), its body by
- * type, its suggested next steps and its other buttons.
- */
 import { createElement as h, useLayoutEffect, useRef, useState } from 'react'
 import { IconFullscreenOutlineRegular, IconRightUpOutlineRegular, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { BarChart, Donut, LineChart, Timeline } from './charts.js'
@@ -33,14 +29,12 @@ function useRowSpan() {
 }
 const CHARTS = { line: LineChart, bar: BarChart, donut: Donut, timeline: Timeline }
 
-/** Press states by action id for the card (row undefined) or one row (its `rowRef`): the latest press wins. */
 function statesOf(presses, row) {
   const states = {}
   for (const press of presses ?? []) if (press.row === row) states[press.id] = press.state
   return states
 }
 
-/** The newest press of an action on a row (any row when `row` is -1: a kept row without a key is no longer where it was). */
 function latestOf(presses, row, id) {
   return (presses ?? []).findLast(press => press.id === id && (row < 0 || press.row === row))
 }
@@ -60,21 +54,6 @@ function Body({ card, live, wash, locale, t, rowActions, all, onOpenRow, rowCont
   }
 }
 
-/**
- * @param {object} props
- * @param {object} props.entry - the card as the server sent it: `{ id, size?, card | problems, presses?, version, rows? }`
- * @param {{ wash: number, rows: Record<string, number>, fresh: boolean, freshRows: Set<string> }} props.live - what just
- *   changed (counts that go up with each change) and what is new since the viewer last looked
- */
-/**
- * `arrange` (not in the sheet) is what the person can do with the card's place: pin it, move it, drag it; `raised` says the
- * card's `raise` window is open now (the cue says why it is up); `dragging` is where a card being dragged is, and `drop` marks
- * the card a drag would land before or after.
- *
- * `onOpen(rowKey?)` opens the card (or one of its rows) in the sheet; `sheet` draws the card inside it: no head (the
- * sheet has the title), the whole list, a taller chart and the card's `detail` with the buttons only it shows; with
- * `row`, just that row and its detail and buttons.
- */
 export function Card({ entry, live, boardId, assistant, tracks, active, locale, t, press, undo, kept, onOpen, sheet = false, row: openRow, arrange, raised = false, dragging = null, drop }) {
   const kit = useKit()
   const actions = useButtons()
@@ -94,14 +73,12 @@ export function Card({ entry, live, boardId, assistant, tracks, active, locale, 
       h('ul', { className: 'cb-problems' }, (entry.problems ?? []).map((p, i) => h('li', { key: i }, p))))
   }
   const card = pickCard(entry.card, active)
-  // A countdown that has run its course leaves by itself.
   if (card.type === 'countdown' && card.data.expiresAt && Date.parse(card.data.expiresAt) <= now) return null
   const updated = Date.parse(card.updatedAt)
   const age = Math.max(0, (now - updated) / 1000)
   const stale = typeof card.staleAfter === 'number' && age > card.staleAfter
   const external = card.link && /^https?:/i.test(card.link)
 
-  // What a chat is about: the card as a few lines, or one row of it.
   const about = (row, line) => ({
     source: OWNER,
     title: card.title,
@@ -110,10 +87,8 @@ export function Card({ entry, live, boardId, assistant, tracks, active, locale, 
   })
   const indexOf = row => (typeof row === 'string' ? card.data.rows.findIndex(other => other.key === row) : row)
   const rowLine = row => (card.type === 'status' ? statusRowLine(card.data.rows[indexOf(row)], locale) : listRowLine(card.data.rows[indexOf(row)]))
-  // A chat button without its own label says "Ask <assistant>" when the board names one.
   const askName = assistant ? t('action.chatNamed', { name: assistant }) : undefined
   const named = list => (assistant ? list?.map(action => (action.kind === 'chat' && action.label === undefined ? { ...action, label: askName } : action)) : list)
-  // A press carries the row as it stood, so a row ticked done can stay in view when the card is rewritten without it.
   const onPress = target => (action, extra) => {
     const index = target.row === undefined ? -1 : indexOf(target.row)
     return press(action, extra, { card: entry.id, ...target }, index >= 0 ? { row: card.data.rows[index], index } : undefined)
@@ -135,7 +110,6 @@ export function Card({ entry, live, boardId, assistant, tracks, active, locale, 
   const footer = actions && others.length > 0 && h('footer', { className: 'cb-cardActions' }, h(actions.ActionBar, {
     actions: named(others), part: 'buttons', states: statesOf(entry.presses, undefined), about: about(), onPress: onPress({}),
   }))
-  // Buttons the card's detail keeps for when it is open: with the whole card in view.
   const opened = sheet && actions && card.detail?.actions?.length > 0 && [
     card.detail.actions.some(action => action.kind === 'step') && h(kit.Suggested, { key: 'steps', actions: card.detail.actions, about: about(), states: statesOf(entry.presses, undefined), onPress: onPress({}) }),
     h('footer', { key: 'buttons', className: 'cb-cardActions' }, h(actions.ActionBar, {
@@ -144,7 +118,6 @@ export function Card({ entry, live, boardId, assistant, tracks, active, locale, 
   ]
   const openable = !sheet && onOpen && card.type !== 'summary'
   const className = ['cb-card', `cb-card-${card.type}`, stale && 'cb-cardStale', openable && 'cb-cardOpenable', sheet && 'cb-cardInSheet', raised && 'cb-cardRaised', dragging && 'cb-cardDragging', wash].filter(Boolean).join(' ')
-  // Tapping the card's own surface (not one of its buttons, links or rows that open themselves) opens it.
   const openOnTap = openable ? { onClick: event => { if (!onControl(event) && !event.target.closest?.('[data-opens]') && !window.getSelection?.()?.toString()) onOpen() } } : {}
   const onOpenRow = onOpen && (key => onOpen(key))
 

@@ -1,9 +1,3 @@
-/**
- * Noticing that files a command's answer was built from have changed: a cheap fingerprint of paths (a file, or a
- * folder with everything under it), compared with an earlier one. Names a writer leaves around while it works
- * (editor and sync temporaries, an SQLite journal) are not changes, so reading a store never changes its own
- * fingerprint.
- */
 import { watch as fsWatch } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -26,7 +20,6 @@ async function collect(path, into, depth = 0) {
   for (const name of names.sort()) if (!isNoise(name)) await collect(join(path, name), into, depth + 1)
 }
 
-/** One string for the state of `paths` (files and folders; a path that doesn't exist yet counts as absent). */
 export async function signature(paths) {
   const files = new Map()
   for (const path of paths) {
@@ -37,11 +30,6 @@ export async function signature(paths) {
   return [...files].map(([path, state]) => `${path}\0${state}`).join('\n')
 }
 
-/**
- * Call `onChange` (once per burst) when something under `paths` may have changed: `fs.watch` on each path's
- * folder plus a slower check that compares fingerprints, for file systems where watching is unreliable. Returns a
- * function that stops it.
- */
 export function watchPaths(paths, onChange, { pollMs = 10_000, settleMs = 150 } = {}) {
   let last
   let timer
@@ -63,7 +51,6 @@ export function watchPaths(paths, onChange, { pollMs = 10_000, settleMs = 150 } 
     try {
       watchers.push(fsWatch(folder, { persistent: false }, soon).on('error', () => {}))
     } catch {
-      // a folder that isn't there yet: the poll notices when it appears
     }
   }
   const poll = setInterval(() => { check().catch(() => {}) }, pollMs)

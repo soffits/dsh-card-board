@@ -1,16 +1,10 @@
-/** Small motion: when the cards change places they glide to their new spot instead of jumping (nothing moves with reduced motion). */
 import { useLayoutEffect, useRef } from 'react'
 
 const MS = 240
 
-/**
- * @param {{ current: HTMLElement | null }} gridRef - the grid whose children carry `data-card`
- * @param {string} orderKey - changes whenever the order of the cards does
- */
 export function useGlide(gridRef, orderKey) {
   const spots = useRef(new Map())
   const lastKey = useRef(orderKey)
-  // After every layout: glide whatever moved if the order changed, and note where everything is now.
   useLayoutEffect(() => {
     const grid = gridRef.current
     if (!grid) return

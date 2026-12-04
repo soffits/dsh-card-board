@@ -1,13 +1,3 @@
-/**
- * Noticing changes to a board's files, for the live events route.
- *
- * One watch per board, shared by every page that has it open. `fs.watch` on
- * the board folder and its cards folder only triggers a rescan; a slower stat
- * poll does the same where watching is unreliable (network file systems, some
- * containers). The scan compares file sizes and times, so what reaches the
- * listeners is exact: `{ type: 'card', id }` for a card written, added or
- * removed, `{ type: 'board' }` for board.json.
- */
 import { watch as fsWatch } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -25,7 +15,6 @@ async function snapshot(dir) {
   return files
 }
 
-/** What changed between two snapshots, as events. */
 export function changes(before, after) {
   const names = new Set([...before.keys(), ...after.keys()])
   const events = []
@@ -36,19 +25,12 @@ export function changes(before, after) {
   return events
 }
 
-/**
- * @param {object} [options]
- * @param {number} [options.pollMs] - the stat poll's interval (default 10 s)
- * @param {number} [options.settleMs] - how long a burst of file events is gathered before one scan (default 120 ms)
- * @param {(message: string) => void} [options.warn] - told when a change listener fails
- */
 export function createWatches({ pollMs = 10_000, settleMs = 120, warn = () => {} } = {}) {
   const boards = new Map()
 
   function open(dir) {
     const entry = { listeners: new Set(), files: null, watchers: [], timer: null, poll: null, scanning: null }
     const scan = async () => {
-      // One scan at a time; a request during a scan runs once more after it.
       if (entry.scanning) { entry.again = true; return entry.scanning }
       entry.scanning = (async () => {
         do {
@@ -71,7 +53,6 @@ export function createWatches({ pollMs = 10_000, settleMs = 120, warn = () => {}
       try {
         entry.watchers.push(fsWatch(path, { persistent: false }, soon).on('error', () => {}))
       } catch {
-        // a missing cards folder: the poll notices when it appears
       }
     }
     entry.poll = setInterval(scan, pollMs)
@@ -86,10 +67,6 @@ export function createWatches({ pollMs = 10_000, settleMs = 120, warn = () => {}
   }
 
   return {
-    /**
-     * Call `listener` with each change to the board in `dir` until the returned function is called. Resolves once
-     * the first scan is done, so changes after that are all reported.
-     */
     async watch(dir, listener) {
       let entry = boards.get(dir)
       if (entry === undefined) {
@@ -107,7 +84,6 @@ export function createWatches({ pollMs = 10_000, settleMs = 120, warn = () => {}
       }
     },
 
-    /** Stop every watch (the plugin is unloading). */
     close() {
       for (const entry of boards.values()) entry.close()
       boards.clear()

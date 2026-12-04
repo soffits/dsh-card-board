@@ -11,7 +11,6 @@ import { createRoutes } from '../src/routes.js'
 import { createSeenStore } from '../src/seen.js'
 import { createWatches } from '../src/watch.js'
 
-// A stand-in board command: a script that answers from a JSON file the test edits, counts its runs and logs presses.
 const SCRIPT = `
 import { appendFileSync, readFileSync } from 'node:fs'
 const dir = process.env.FAKE_DIR

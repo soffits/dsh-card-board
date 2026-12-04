@@ -49,7 +49,6 @@ describe('what a person can do', () => {
     assert.deepEqual(dropCard(base, 'e', 'a', false), state(['e', 'a', 'b'], ['c', 'd']))
     assert.deepEqual(dropCard(base, 'e', 'a', true), state(['a', 'e', 'b'], ['c', 'd']))
     assert.deepEqual(dropCard(base, 'a', 'd', true), state(['b'], ['c', 'd', 'a', 'e']))
-    // right on the edge between the pins and the rest, a card stays what it was
     assert.deepEqual(dropCard(base, 'a', 'b', true), state(['b', 'a'], ['c', 'd', 'e']))
     assert.deepEqual(dropCard(base, 'e', 'b', true), state(['a', 'b'], ['e', 'c', 'd']))
     assert.deepEqual(dropCard(base, 'e', 'e', false), base)

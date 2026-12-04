@@ -1,8 +1,3 @@
-/**
- * The page's layout. Colours only through DSH theme tokens, so light and dark follow the app; DSH's own components and
- * the kit's pieces bring their own look.
- */
-
 export const STYLE_ID = 'dsh-card-board-style'
 
 export const CSS = `

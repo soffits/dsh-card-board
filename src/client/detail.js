@@ -1,7 +1,3 @@
-/**
- * The parts of a `detail` (on a card or a row), shown when it is opened: text, facts, a larger chart with point
- * tooltips, and a history.
- */
 import { createElement as h } from 'react'
 import { BarChart, LineChart } from './charts.js'
 import { formatNumber } from './format.js'

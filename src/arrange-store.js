@@ -1,12 +1,3 @@
-/**
- * How each person has arranged each board, kept by the plugin per person so it follows them to every device. It is the
- * only thing the plugin stores about cards; the cards themselves stay where their producers write them.
- *
- *   <dataDir>/.arrange/<hash of the person>.json
- *     { "boards": { "<board>": { "pinned": ["<card>"], "order": ["<card>"] } } }
- *
- * A person's change reaches their other open pages through `subscribe`.
- */
 import { parseArrangement } from './arrange.js'
 import { createPersonStore } from './person-store.js'
 import { ID_PATTERN } from './schema.js'
@@ -33,7 +24,6 @@ export function createArrangeStore(dir) {
     for (const listener of [...listeners]) listener(person, board)
   }
   return {
-    /** A person's arrangement of a board, or undefined when they never arranged it. */
     async get(person, board) {
       return (await store.read(person)).boards[board]
     },
@@ -42,10 +32,8 @@ export function createArrangeStore(dir) {
 
     set: (person, board, arrangement) => change(person, board, boards => { boards[board] = arrangement }),
 
-    /** Back to the board's own order. */
     reset: (person, board) => change(person, board, boards => { delete boards[board] }),
 
-    /** Call `listener(person, board)` whenever an arrangement changes; returns the way to stop. */
     subscribe(listener) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }

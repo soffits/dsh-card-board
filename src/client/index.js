@@ -1,8 +1,3 @@
-/**
- * Browser half of dsh-card-board: the Boards entry in the sidebar and its page in the main column. Built into
- * client.js by scripts/build.mjs; React and DSH's own components come from the page's shared module table, the shared
- * pieces from @soffits/dsh-plugin-sdk (`ctx.uiKit`) and the buttons from @soffits/dsh-plugin-sdk (`ctx.uiActions`).
- */
 import { createElement as h } from 'react'
 import { CSS, STYLE_ID } from './look.js'
 import { BoardsPage } from './page.js'
@@ -22,7 +17,6 @@ function SidebarIcon({ size }) {
     h('path', { d: 'M9 13.5l1.6-2 1.4 1 2-2.8', ...stroke }))
 }
 
-/** The page once the shared pieces are there (they load with DSH, before anyone opens the page). */
 function Page() {
   return useKit() === null ? h('div', { className: 'cb-page' }) : h(BoardsPage)
 }
@@ -31,15 +25,12 @@ export const inject = ['slots', 'locale']
 
 export function apply(ctx) {
   setClientContext(ctx)
-  // The sidebar entry's name comes from the same locale files: fetched for the active language, then handed to DSH's
-  // own dictionary (which also makes the sidebar redraw).
   let forget = () => {}
   ctx.effect(() => {
     let live = true
     let loadedFor = null
     const load = () => {
       const active = ctx.locale.getSnapshot().active
-      // Registering the words is itself a locale change notification, so only a new language starts a load.
       if (active === loadedFor) return
       loadedFor = active
       fetchMessages(active).then(messages => {
@@ -64,7 +55,6 @@ export function apply(ctx) {
       return () => kitStore.set(null)
     }, 'card-board: shared pieces')
   })
-  // The shared buttons; the board also names itself there, so a chat started from a card shows its icon and name.
   ctx.inject(['uiActions'], scope => {
     scope.effect(() => {
       buttonsStore.set(scope.uiActions)
@@ -83,7 +73,6 @@ export function apply(ctx) {
     return () => tag.remove()
   }, 'card-board: styles')
 
-  // A link to a card (?board=…&card=…) opens this page once DSH's layout is there.
   ctx.effect(() => {
     if (typeof location === 'undefined' || !hasNav(location.search)) return () => {}
     let tries = 0
@@ -93,7 +82,6 @@ export function apply(ctx) {
         layout?.selectPanel(PANEL)
         if (layout) clearInterval(timer)
       } catch {
-        // the page isn't registered yet
       }
       if (++tries > 50) clearInterval(timer)
     }, 100)

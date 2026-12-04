@@ -1,12 +1,3 @@
-/**
- * DeepSeek Harness Host plugin: a read-only card board.
- *
- * Boards come from small JSON card files that scripts write into a data folder,
- * or from a board command (`command`) that the plugin asks when a page needs
- * them. It checks who is asking and serves the boards they may see to the Web
- * UI page in client.js. It makes no outbound requests and holds no credentials;
- * the only program it runs is the board command the owner configured.
- */
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -24,7 +15,6 @@ import { createWatches } from './src/watch.js'
 export const name = 'dsh-card-board'
 export const inject = ['connection']
 
-/** card-board in DSH's home folder. */
 export const DEFAULT_DATA_DIR = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'card-board')
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
@@ -52,15 +42,10 @@ export const Config = z.object({
     .description('A press whose card nobody rewrites within this time shows as not handled.'),
 })
 
-/** `~/bin/tool` is the home folder's; a bare name is looked up on PATH. */
 function absoluteCommand(part, absolute) {
   return part.startsWith('~/') ? absolute(part) : part
 }
 
-/**
- * @param {import('@deepseek-ai/cordis').Context} ctx
- * @param {{ dataDir: string, command: string[], commandCwd: string, commandTimeoutSeconds: number, people: Record<string, string>, peopleFile: string, peopleKey: string, pollSeconds: number, actionLog: string, actionTimeoutSeconds: number }} config
- */
 export function apply(ctx, config) {
   const logger = ctx.logger('card-board')
   const home = homedir()
@@ -84,7 +69,6 @@ export function apply(ctx, config) {
   const watches = createWatches({ warn: message => logger.warn(message) })
   ctx.effect(() => () => watches.close())
   const command = (config.command ?? []).map((part, i) => (i === 0 ? absoluteCommand(part, absolute) : part))
-  // A command named without a path is looked up on PATH, with the home's own bin folder added.
   const source = command.length === 0 ? undefined : createCommandSource({
     command,
     cwd: config.commandCwd ? absolute(config.commandCwd) : '',
@@ -106,7 +90,6 @@ export function apply(ctx, config) {
     seen: createSeenStore(join(dataDir, '.seen')),
     arrange: createArrangeStore(join(dataDir, '.arrange')),
     watches,
-    // Read on each request, so an update that changes only words shows without a restart.
     messages: async tag => tableFor(await readLocales(localeDir, { warn: message => logger.warn(message) }), tag),
     streams,
     version,

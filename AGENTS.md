@@ -26,6 +26,7 @@
 - Words: no string a person reads in code. Components take them from the language files (`t('key')`), card text from the card (`string | { en, … }`), numbers and dates from `Intl` in the active locale. No language is named anywhere in code or config; a language is a file. `test/client.test.js` fails on a literal in a rendered child or text prop.
 - Client scripts run as classic scripts in one global scope: the build wraps everything in the loader factory.
 - Phone first: tap targets at least 40 px at 768 px and below or on touch, no horizontal scroll, long text shortens with the full text on hover and tap. Look at the real page at 360, 390, 768, 1280 and 1920 px in two languages before a release.
+- No comments in code. Names and structure explain it; keep one only when the code cannot be understood without it, or a file header must carry it (licence, tool directive, shebang). Never add a comment that restates a line, narrates a change or describes the setup.
 
 ## Checks
 

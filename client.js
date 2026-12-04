@@ -1116,7 +1116,6 @@ function Row({ lead, title, sub, meta, value, spark, row, index, washCount, fres
     spark,
     meta,
     value,
-    // The row's own buttons on the right: its steps first (a step starts the work on one tap), then the others.
     buttons?.length > 0 && (0, import_react6.createElement)(
       "span",
       { className: "cb-rowActions" },

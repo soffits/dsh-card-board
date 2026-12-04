@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Write card board files safely: validate, then write atomically.
- *
- *   dsh-card-board put <board> <card> [file|-]   write <dir>/<board>/cards/<card>.json
- *   dsh-card-board board <board> [file|-]        write <dir>/<board>/board.json
- *   dsh-card-board rm <board> <card>             remove a card
- *   dsh-card-board check [--board] <file|->      validate only
- *   dsh-card-board check --dir <dir>             validate every board and card under a data folder
- *   dsh-card-board check-command <command...>    run a board command's boards and each board, validate every answer
- *
- * The data folder comes from --dir or CARD_BOARD_DIR. Input is JSON from the
- * file, or stdin when it is "-" or left out. `put` fills a missing updatedAt
- * with the current time. Anything invalid exits 1 with the reasons on stderr
- * and writes nothing.
- */
 import { randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, readdir, rename, rm, unlink } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
@@ -78,7 +63,6 @@ function dataDir(flags, env) {
   return dir
 }
 
-/** Write `text` to `path` through a temporary file in the same folder, so readers see the old or the new file, never half. */
 export async function writeAtomic(path, text) {
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
   const handle = await open(temp, 'w', 0o644)
@@ -130,7 +114,6 @@ async function checkDir(dir, out) {
   return bad === 0 ? 0 : 1
 }
 
-/** Ask a board command for its boards and each board's cards, and check every answer against the schema. */
 async function checkCommand(command, out, env) {
   const ask = async args => {
     const parsed = parseJson(await runCommand([...command, ...args], { env, timeoutMs: 120_000 }))
@@ -158,7 +141,6 @@ async function checkCommand(command, out, env) {
   return bad === 0 ? 0 : 1
 }
 
-/** Run the CLI; returns the exit code. `io` is injectable for tests. */
 export async function main(argv, { env = process.env, stdin = process.stdin, out = console, now = () => new Date() } = {}) {
   try {
     if (argv[0] === 'check-command') {

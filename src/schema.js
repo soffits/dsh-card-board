@@ -1,41 +1,21 @@
-/**
- * The card and board file format, checked the same way by the plugin when it
- * reads a file and by the CLI before it writes one. Plain functions, no
- * dependencies, so producers can also import it directly.
- *
- * Every check returns a list of problems as `path: what is wrong`; an empty
- * list means the value is valid. Unknown fields are problems too, so a typo
- * fails at write time instead of quietly not showing.
- */
-
-/** How wide a card is on the board: a third, a half, two thirds or the whole width (on a wide screen). */
 export const SIZES = Object.freeze(['small', 'medium', 'large', 'wide'])
 
 export const CARD_TYPES = Object.freeze(['summary', 'countdown', 'stat', 'line', 'bar', 'donut', 'list', 'timeline', 'status'])
 export const TONES = Object.freeze(['ok', 'warn', 'bad', 'muted', 'accent', 'violet'])
-/** Icon names: the page draws the ones its icon set has (Lucide names) and nothing for the rest. */
 export const ICON_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const ACTION_KINDS = Object.freeze(['chat', 'step', 'done', 'snooze', 'event', 'link'])
-/** Kinds the server records as events; chat and link happen in the browser only. */
 export const PRESS_KINDS = Object.freeze(['step', 'done', 'snooze', 'event'])
-/** Kinds that may declare an `inverse`, the way back the page offers as Undo. A step has none: sending it is the whole job. */
 export const INVERSE_KINDS = Object.freeze(['done', 'snooze', 'event'])
-/** The kind of the press that takes another back; its channel is `ui.action.undo`. */
 export const UNDO_KIND = 'undo'
-/** Suggested steps per card or row: a few clear next moves, not a menu. */
 export const MAX_STEPS = 3
-/** Stops on a countdown's track: a whole travel day is more than eight. */
 export const MAX_COUNTDOWN_STEPS = 24
 export const ACTION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/
-/** Row keys: stable ids, so the page can tell which row changed. The same shape as action ids. */
 export const KEY_PATTERN = ACTION_ID_PATTERN
 const MAX_ACTIONS = 6
 const MAX_HANDLED = 100
 const MAX_PAYLOAD_BYTES = 4096
-/** Which way a stat's change goes, for its arrow. */
 export const DIRECTIONS = Object.freeze(['up', 'down', 'flat'])
 export const TIMELINE_KINDS = Object.freeze(['travel', 'due', 'event', 'health', 'home', 'money'])
-/** Board and card ids: also folder and file names, so nothing that can climb out of the data folder. */
 export const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
 export const MAX_CARD_BYTES = 256 * 1024
 
@@ -47,7 +27,6 @@ const MAX_POINTS = 2000
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
 
-/** A small builder that collects problems with their paths. A missing required field is reported once, by object(), so the checks of its value skip undefined. */
 class Check {
   constructor() {
     this.problems = []
@@ -83,10 +62,6 @@ class Check {
     return true
   }
 
-  /**
-   * Text a person reads: a string, or a map of language id to string with `en` always present
-   * (the shape DSH uses for localized package text). The browser picks by the active language.
-   */
   label(value, path, options = {}) {
     if (value === undefined) return false
     if (typeof value === 'string') return this.text(value, path, options)
@@ -125,7 +100,6 @@ class Check {
     return this.text(value, path)
   }
 
-  /** A shown value: a number, or a label. */
   labelOrNumber(value, path) {
     if (value === undefined) return false
     if (typeof value === 'number') return this.number(value, path)
@@ -164,7 +138,6 @@ function icon(c, value, path) {
   c.optional(value, 'icon', v => (typeof v === 'string' && v.length <= 48 && ICON_PATTERN.test(v)) || c.fail(join(path, 'icon'), 'must be an icon name like plane-takeoff'))
 }
 
-/** A window of time, `{ from, to }`, both ISO date-times with a zone, `to` after `from`. */
 function timeWindow(c, value, path) {
   if (!c.object(value, path, ['from', 'to'])) return
   const fromOk = c.dateTime(value.from, join(path, 'from'))
@@ -172,11 +145,6 @@ function timeWindow(c, value, path) {
   if (fromOk && toOk && Date.parse(value.to) <= Date.parse(value.from)) c.fail(join(path, 'to'), 'must be after from')
 }
 
-/**
- * A card's `raise`: during this window the card floats above the rest of the board. `from` and `until` are each
- * optional, but at least one is needed: a card raised until a time, from a time on (until its producer rewrites it), or
- * between the two. `label` says why in a few words.
- */
 function raiseWindow(c, value, path) {
   if (!c.object(value, path, [], ['from', 'until', 'label'])) return
   if (!('from' in value) && !('until' in value)) return c.fail(path, 'needs from, until or both')
@@ -186,7 +154,6 @@ function raiseWindow(c, value, path) {
   c.optional(value, 'label', v => c.label(v, join(path, 'label'), { max: 40 }))
 }
 
-/** The optional icon, tone, key and active window of a list or status row; keys must not repeat within a card. */
 function rowLook(c, row, path, keys, { toneRequired = false } = {}) {
   icon(c, row, path)
   if (!toneRequired) tone(c, row, path)
@@ -198,7 +165,6 @@ function rowLook(c, row, path, keys, { toneRequired = false } = {}) {
   c.optional(row, 'active', v => timeWindow(c, v, join(path, 'active')))
 }
 
-/** Problems with an action's `inverse`: the name its owner knows the way back by, and what that press carries. */
 function inverse(c, value, path, kind) {
   if (!INVERSE_KINDS.includes(kind)) return c.fail(path, `isn't allowed on a ${kind} action`)
   if (!c.object(value, path, ['kind'], ['payload'])) return
@@ -210,7 +176,6 @@ function inverse(c, value, path, kind) {
   }
 }
 
-/** Problems with an `actions` list (on a card, a list row or a status row). */
 function actions(c, list, path) {
   if (!c.array(list, path, { max: MAX_ACTIONS })) return
   if (list.filter(action => action?.kind === 'step').length > MAX_STEPS) c.fail(path, `has more than ${MAX_STEPS} steps`)
@@ -244,13 +209,6 @@ function actions(c, list, path) {
   })
 }
 
-/**
- * The more a card or a row shows when it is opened: some text, facts (label and value), a chart (a line or bar card's
- * data), a history, newest first, and buttons that only make sense with all of that in view. Every part is optional;
- * the opened view also shows the whole body and all actions. `own` is the holder's own actions: an opened button's
- * id must differ from them, since a press names its button by id. Exported so other row shapes can check theirs the
- * same way.
- */
 export function checkDetail(c, detail, path, own = []) {
   if (!c.object(detail, path, [], ['text', 'facts', 'chart', 'history', 'actions'])) return
   c.optional(detail, 'text', v => c.label(v, join(path, 'text'), { max: 2000 }))
@@ -286,7 +244,6 @@ export function checkDetail(c, detail, path, own = []) {
   })
 }
 
-/** A row's `link` (where a tap goes) and `detail` (what opening it shows; the row needs a `key` to be opened). */
 function rowOpen(c, row, path) {
   c.optional(row, 'link', v => isSafeLink(v) || c.fail(join(path, 'link'), 'must be an http(s) URL or a path starting with /'))
   c.optional(row, 'detail', v => {
@@ -556,7 +513,6 @@ function countdownData(c, data, path) {
   })
 }
 
-/** A time zone name this runtime knows. */
 function isTimeZone(value) {
   if (value.length > 64) return false
   try {
@@ -569,7 +525,6 @@ function isTimeZone(value) {
 
 const DATA = { summary: summaryData, countdown: countdownData, stat: statData, line: lineData, bar: barData, donut: donutData, list: listData, timeline: timelineData, status: statusData }
 
-/** Links a card may open: web pages and paths on the same site, nothing that runs script. */
 export function isSafeLink(value) {
   if (typeof value !== 'string' || value.length > 2000) return false
   if (value.startsWith('/') && !value.startsWith('//')) return true
@@ -581,7 +536,6 @@ export function isSafeLink(value) {
   }
 }
 
-/** Problems with one card file's parsed content. */
 export function checkCard(card) {
   const c = new Check()
   if (!c.object(card, '', ['type', 'title', 'updatedAt', 'data'], ['staleAfter', 'link', 'stat', 'actions', 'icon', 'tone', 'detail', 'raise', 'ask', 'handled'])) return c.problems
@@ -605,10 +559,6 @@ export function checkCard(card) {
   return c.problems
 }
 
-/**
- * The row a press names: by its `key`, so a press still finds it after the card
- * was rewritten; only a row without a key goes by its place.
- */
 export function findRow(card, row) {
   const rows = card?.data?.rows
   if (!Array.isArray(rows)) return undefined
@@ -616,19 +566,12 @@ export function findRow(card, row) {
   return rows[row]?.key === undefined ? rows[row] : undefined
 }
 
-/**
- * The action a press names, looked up in the card as written: on the card
- * itself, or on a row of a list or status card (`findRow`), among its own
- * buttons and those its detail shows when opened. Undefined when there is no
- * such action, so a browser can only press what the data offers.
- */
 export function findAction(card, actionId, row) {
   const holder = row === undefined ? card : findRow(card, row)
   const list = [holder?.actions, holder?.detail?.actions].flatMap(value => (Array.isArray(value) ? value : []))
   return list.find(action => action?.id === actionId)
 }
 
-/** Problems with a board.json's parsed content. */
 export function checkBoard(board) {
   const c = new Check()
   if (!c.object(board, '', ['title'], ['viewers', 'actors', 'cardViewers', 'order', 'layout', 'assistant'])) return c.problems
@@ -662,7 +605,6 @@ export function checkBoard(board) {
   return c.problems
 }
 
-/** Parse JSON text into a value plus problems; never throws. */
 export function parseJson(text) {
   try {
     return { value: JSON.parse(text), problems: [] }

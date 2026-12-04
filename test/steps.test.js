@@ -12,7 +12,7 @@ test('an explicit offset is read from the time itself', () => {
 })
 
 test('a step in another zone shows the wall time of its own offset, even when the browser disagrees', () => {
-  const at = '2026-03-04T14:20:00-03:00' // Paris is never at -03:00: the browser's rules disagree with the writer
+  const at = '2026-03-04T14:20:00-03:00'
   const [step] = stepTimes([{ at, label: 'x', zone: 'Europe/Paris' }], 'en-GB', 'Asia/Tokyo')
   assert.match(step.text, /14:20/)
   assert.match(step.text, /GMT−3$/)

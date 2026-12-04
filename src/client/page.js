@@ -1,11 +1,3 @@
-/**
- * The Boards page: the boards this person may see, one at a time, kept current.
- *
- * Changes arrive over the plugin's events route: the page then fetches only the card that changed (or the whole board
- * when board.json did). While that stream is down, or while a press waits to be picked up, the page polls the board
- * with If-None-Match instead. Whatever the person has seen is reported back, so the dots for "new since you last
- * looked" follow them across devices.
- */
 import { createElement as h, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Pill, Toast } from '@deepseek-ai/dsh-client-ui-primitives'
 import { arranged, canShift, dropCard, pinCard, shiftCard, unpinCard, visibleOrder } from '../arrange.js'
@@ -23,14 +15,10 @@ import { Sheet } from './sheet.js'
 import { keepOf, withKept } from './ticks.js'
 
 const STORE_KEY = 'dsh-card-board:board'
-/** How long a page shows a board before it counts as seen. */
 const SEEN_AFTER_MS = 2500
-/** How long Undo stays on offer: the toast holds this long, then fades for a second. */
 const UNDO_HOLD_MS = 7000
-/** The toast's words for a press, by the kind of action it was. */
 const TOAST_KEYS = { done: 'toast.done', snooze: 'toast.snooze' }
 
-/** A failed request: its status says what went wrong; the server's own words stay out of the page. */
 function requestError(status, body) {
   const error = new Error(body?.error ?? `HTTP ${status}`)
   error.status = status
@@ -41,7 +29,7 @@ async function getJson(path, etag) {
   const response = await fetch(api(path), { cache: 'no-store', credentials: 'same-origin', headers: etag ? { 'if-none-match': etag } : {} })
   if (response.status === 304) return { notModified: true }
   let body = null
-  try { body = await response.json() } catch { /* not JSON */ }
+  try { body = await response.json() } catch { }
   if (!response.ok) throw requestError(response.status, body)
   return { body, etag: response.headers.get('etag') }
 }
@@ -49,8 +37,6 @@ async function getJson(path, etag) {
 const ERROR_KEYS = { 403: 'error.forbidden', 404: 'error.notFound', 409: 'error.gone', 503: 'error.noProvider' }
 const errorText = (error, t) => (error.status === undefined ? error.message : t(ERROR_KEYS[error.status] ?? 'error.http', { status: error.status }))
 
-/** Grid tracks for the content's width: 6 on a wide screen (a small card a third, a medium one half), 2 on a
- * tablet, 1 on a phone. */
 function useTracks() {
   const [ref, width] = useWidth()
   return [ref, width >= 900 ? 6 : width >= 560 ? 2 : 1]
@@ -64,11 +50,9 @@ export function BoardsPage() {
   const [boards, setBoards] = useState(null)
   const [commandProblem, setCommandProblem] = useState(null)
   const [listError, setListError] = useState(null)
-  // The card (or row) open in the sheet, kept in the URL so a link opens it and Back closes it.
   const [opened, setOpened] = useState(() => (typeof location === 'undefined' ? {} : readNav(location.search)))
   const pushed = useRef(false)
   const [selected, setSelected] = useState(() => { if (opened.board) return opened.board; try { return localStorage.getItem(STORE_KEY) } catch { return null } })
-  // The board and what the page remembers about its cards change together.
   const [view, setView] = useState({ board: null, live: {} })
   const [boardError, setBoardError] = useState(null)
   const [pollSeconds, setPollSeconds] = useState(30)
@@ -76,7 +60,6 @@ export function BoardsPage() {
   const currentRef = useRef(null)
   const translateRef = useRef(t)
   translateRef.current = t
-  // Rows ticked this visit (by card) and the toast that offers to take a press back; both end with the visit.
   const [kept, setKept] = useState({})
   const [toast, setToast] = useState(null)
   const toasts = useRef(0)
@@ -84,7 +67,6 @@ export function BoardsPage() {
   const boardRef = useRef(null)
   boardRef.current = board
 
-  // The person's own order: the board's default, their pins and placing, then what is raised for now on top.
   const ids = useMemo(() => (board ? board.cards.map(entry => entry.id) : []), [board])
   const mine = useMemo(() => arranged(ids, board?.arrangement), [ids, board?.arrangement])
   const raised = useRaised(board?.cards ?? [])
@@ -130,7 +112,6 @@ export function BoardsPage() {
     }
   }, [loadList, show])
 
-  /** One card changed: fetch only it. A card the page doesn't know yet means the order may have changed too. */
   const loadCard = useCallback(async (boardId, id) => {
     try {
       if (boardRef.current?.id !== boardId || !boardRef.current.cards.some(card => card.id === id)) return loadBoard(boardId, false)
@@ -150,13 +131,11 @@ export function BoardsPage() {
     const id = currentRef.current
     if (!id) return
     if (message.type === 'card') loadCard(id, message.id)
-    // On (re)connecting the page may have missed changes, so it checks the whole board once.
     else if (message.type === 'board' || message.type === 'hello' || message.type === 'arrange') loadBoard(id, false)
     else if (message.type === 'gone') { show(null); setBoardError(requestError(403)); loadList() }
   }, [loadBoard, loadCard, loadList, show])
   const status = kit.useEventStream(current ? `api/card-board/events?board=${encodeURIComponent(current)}` : null, onEvent)
 
-  /** One request to the plugin's server, which checks it and records it. */
   const post = useCallback(async body => {
     const response = await fetch(api('action'), {
       method: 'POST',
@@ -172,7 +151,6 @@ export function BoardsPage() {
 
   const showToast = useCallback(next => setToast({ seq: ++toasts.current, ...next }), [])
 
-  /** Keep the person's new arrangement: shown at once, then written to the server (and read back if that fails). */
   const keepArrangement = useCallback(async (next, board) => {
     setView(prev => (prev.board?.id === board ? { ...prev, board: { ...prev.board, arrangement: next ?? undefined } } : prev))
     try {
@@ -189,7 +167,6 @@ export function BoardsPage() {
     }
   }, [loadBoard, showToast])
 
-  /** Take a press back, and say so. */
   const undo = useCallback(async (pressId, card) => {
     try {
       await post({ card, undo: pressId })
@@ -199,8 +176,6 @@ export function BoardsPage() {
     }
   }, [post, showToast])
 
-  // A press of done, snooze, event or a step goes to this plugin's server. One the card can take back offers Undo for a
-  // few seconds, and a done row stays in view, ticked, in the place it had.
   const press = useCallback(async (action, extra, target, at) => {
     const answer = await post({ ...target, id: action.id, ...extra })
     if (answer?.undoable) {
@@ -223,7 +198,6 @@ export function BoardsPage() {
     loadBoard(current, true)
   }, [current, loadBoard])
 
-  // The fallback: poll while the stream is down, and while a press waits for whatever handles it.
   const waiting = board?.cards.some(entry => entry.presses?.some(p => p.state === 'pending')) === true
   useEffect(() => {
     if (!current || (status === 'live' && !waiting)) return undefined
@@ -238,8 +212,6 @@ export function BoardsPage() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [current, status, waiting, pollSeconds, loadBoard, loadList])
 
-  // With no boards, or a board command that isn't answering, nothing else asks again: look every so often, so the
-  // page recovers on its own once the command works or a board appears.
   const listWaits = commandProblem !== null || boards?.length === 0
   useEffect(() => {
     if (!listWaits) return undefined
@@ -247,7 +219,6 @@ export function BoardsPage() {
     return () => clearInterval(timer)
   }, [listWaits, pollSeconds, loadList])
 
-  // What the person has looked at for a moment counts as seen, on the server.
   const reported = useRef('')
   useEffect(() => {
     if (!board) return undefined
@@ -279,7 +250,6 @@ export function BoardsPage() {
     else window.history.replaceState(window.history.state, '', `${location.pathname}${writeNav(location.search, {})}${location.hash}`)
   }, [])
 
-  /** A card was moved: keep it, and say so for anyone who can't see it happen. */
   const rearrange = (next, id, saying) => {
     if (board === null) return
     keepArrangement(next, board.id)
@@ -300,7 +270,7 @@ export function BoardsPage() {
 
   const choose = id => {
     setSelected(id)
-    try { localStorage.setItem(STORE_KEY, id) } catch { /* private mode */ }
+    try { localStorage.setItem(STORE_KEY, id) } catch { }
   }
 
   const newest = board?.cards.reduce((max, entry) => {

@@ -1,7 +1,3 @@
-/**
- * The bodies of the cards that aren't charts: stats, lists, status rows, the summary and the countdown. Facts sit in
- * DSH's own Tag and StateDot; icons, tiles, rings, sparklines, progress and ticking time come from the kit.
- */
 import { createElement as h, useState } from 'react'
 import { Button, Checkbox, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Trunc } from './pieces.js'
@@ -17,7 +13,6 @@ import { openedButtons, rowButtons } from './ask.js'
 const STATE_OF_TONE = { ok: 'done', warn: 'warning', bad: 'error' }
 const DIRECTION_ICON = { up: 'trending-up', down: 'trending-down' }
 
-/** A number that eases to its new value, drawn with as many decimals as the value itself has. */
 function EasedNumber({ value, locale }) {
   const shown = useEased(value)
   if (typeof value !== 'number') return formatNumber(value, locale)
@@ -25,13 +20,8 @@ function EasedNumber({ value, locale }) {
   return formatNumber(shown === value ? value : Number(shown.toFixed(decimals)), locale)
 }
 
-/**
- * The numbers of a stat card, or the headline numbers above a chart or rows. An item with an icon gets it on a big tile
- * beside its label and number, tinted with its own tone, else the card's.
- */
 export function StatBlock({ data, locale, compact, wash, tone }) {
   const kit = useKit()
-  // With icons the numbers sit in an even grid; where two can share a row, a phone puts each tile above its words.
   const iconic = data.items.some(item => item.icon)
   const paired = iconic && data.items.filter(item => !item.strip).length > 1
   return h('div', { className: ['cb-stats', compact && 'cb-statsCompact', iconic && 'cb-statsIcons', paired && 'cb-statsPaired'].filter(Boolean).join(' ') }, data.items.map((item, i) =>
@@ -61,7 +51,6 @@ function linkProps(link) {
   return { href: link, ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : { onClick: event => { event.preventDefault(); openLink(link) } }) }
 }
 
-/** "now" or "from 18:00" for a row with an active window, else its day relative to today. */
 function RowWhen({ row, locale, t }) {
   const kit = useKit()
   const now = kit.useNow()
@@ -73,15 +62,10 @@ function RowWhen({ row, locale, t }) {
   return row.date ? h('span', { className: 'cb-when' }, h(kit.RelativeDay, { date: row.date })) : null
 }
 
-/**
- * One list or status row: its lead (checkbox, tile or dot), its words, its facts and its buttons. It washes when its
- * own version changes, and carries a dot while it is new since you last looked.
- */
 function Row({ lead, title, sub, meta, value, spark, row, index, washCount, fresh, rowActions, ask, className, onOpenRow }) {
   const kit = useKit()
   const now = kit.useNow()
   const wash = kit.useWash(washCount, row.key)
-  // A row with a link goes there when tapped; one with a detail opens it; its own buttons keep theirs.
   const go = row.link ? () => openLink(row.link) : row.detail && row.key !== undefined && onOpenRow ? () => onOpenRow(row.key) : null
   const opens = go && {
     'data-opens': 'true',
@@ -99,16 +83,11 @@ function Row({ lead, title, sub, meta, value, spark, row, index, washCount, fres
     spark,
     meta,
     value,
-    // The row's own buttons on the right: its steps first (a step starts the work on one tap), then the others.
     buttons?.length > 0 && h('span', { className: 'cb-rowActions' },
       buttons.some(action => action.kind === 'step') && rowActions(rowRef(row, index), buttons, 'steps'),
       rowActions(rowRef(row, index), buttons, 'buttons')))
 }
 
-/**
- * A row's done action as a checkbox: ticked when the row says so or once the press went through, and, when the card
- * offered a way back, unticking it takes the press back. A kept row is no longer on the card, so only a way back works.
- */
 function DoneBox({ row, index, done, rowControls, t, labelled = false }) {
   const ref = rowRef(row, index)
   const { checked, undo } = doneState(row, rowControls.latest(ref, done.id))
@@ -123,13 +102,11 @@ function DoneBox({ row, index, done, rowControls, t, labelled = false }) {
     }))
 }
 
-/** What is new and what just changed in one keyed row. */
 const rowLive = (live, row) => ({ washCount: live.rows?.[row.key] ?? 0, fresh: row.key !== undefined && live.freshRows.has(row.key) })
 
 export function ListCard({ data, live, locale, t, rowActions, ask, all = false, onOpenRow, rowControls }) {
   const kit = useKit()
   const [open, setOpen] = useState(false)
-  // Rows ticked this visit stay where they were; their index is -1 because the card no longer has them.
   const listed = keepTicked(data.rows, rowControls?.kept)
   const rows = shownRows(listed, open || all, LIST_ROWS, live)
   const hidden = listed.length - rows.length
@@ -160,11 +137,6 @@ export function ListCard({ data, live, locale, t, rowActions, ask, all = false, 
       open ? t('showFewer') : t('showMore', { n: hidden })))
 }
 
-/**
- * One list or status row opened in the sheet, laid out for reading instead of scanning: the sheet's heading is its title,
- * so here come its facts on one wrapping line (tile, chip or state, sub, day, value), then its detail, then every button
- * with its label on a wrapping row. Nothing sits beside the words, so no width squeezes them.
- */
 export function OpenedRow({ row, kind, index, live, locale, t, rowActions, ask, rowControls, detail }) {
   const kit = useKit()
   const wash = kit.useWash(live.rows?.[row.key] ?? 0, row.key)
@@ -204,7 +176,6 @@ export function StatusCard({ data, live, locale, rowActions, ask, onOpenRow }) {
 
 const PARTS = [[5, 'dayPart.morning'], [12, 'dayPart.afternoon'], [18, 'dayPart.evening'], [22, 'dayPart.night']]
 
-/** "Tuesday afternoon": the day and its part, from the page's own clock, so it is always right. */
 function dayLine(now, locale, t) {
   const hour = new Date(now).getHours()
   const part = [...PARTS].reverse().find(([from]) => hour >= from)?.[1] ?? 'dayPart.night'
@@ -222,7 +193,6 @@ export function SummaryBody({ card, locale, t, wash }) {
       h(kit.Chip, { key: i, icon: chip.icon, tone: chip.tone ?? 'muted', to: chip.to }, chip.text))))
 }
 
-/** Each step's time where it happens: the weekday when the day changes, the zone's short name when it isn't the viewer's. */
 export function CountdownBody({ card, locale }) {
   const kit = useKit()
   const now = kit.useNow()
