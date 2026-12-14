@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1
+
+- Runs on DSH 0.3 as well: `engines.dsh` is now `>=0.2.2-rc.1 <0.4.0-0` (it was `<0.3.0-0`, which made DSH 0.3 refuse the plugin). Checked on DSH 0.3.0-rc.1; nothing else changed, and 0.2.2 keeps working.
+
 ## 0.21.0
 
 A press is done when whoever handles it says so, never because its card was written again. Before, any rewrite of a card after a press marked it done, so a producer that refreshed a card on a timer settled presses nobody had handled. A board command's answer to `press` is the acknowledgement, as before, but the plugin no longer waits to see the board read again. On a board of files the handler now lists the press in the card it writes, `"handled": ["<press>"]` (a new optional card field, left out of the content version); a card rewritten without it leaves the press pending until the timeout. Every answer is appended to the action log as `{ "ack": "<press>", "state", "reason"? }`, so press states survive a restart instead of being guessed again from file times. Breaking for folder-board handlers: add the press id to `handled` when you write the card.
