@@ -1,6 +1,6 @@
 {
   "name": "@soffits/dsh-card-board",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "description": "A data-driven card board for DeepSeek Harness: scripts write small JSON cards, the Web UI shows each person the boards they may see.",
   "type": "module",
   "license": "MIT",
@@ -64,7 +64,7 @@
   "icon": "./icon.svg",
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
